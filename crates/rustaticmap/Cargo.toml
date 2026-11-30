@@ -1,0 +1,11 @@
+[package]
+name = "rustaticmap"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+image.workspace = true
+maplibre_native.workspace = true
+serde.workspace = true
+tokio = { workspace = true, features = ["rt", "sync"] }
+url.workspace = true

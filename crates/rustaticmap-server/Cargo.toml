@@ -1,0 +1,24 @@
+[package]
+name = "rustaticmap-server"
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "rustaticmap"
+path = "src/main.rs"
+
+[dependencies]
+axum.workspace = true
+env_logger.workspace = true
+http-body.workspace = true
+log.workspace = true
+rustaticmap = { path = "../rustaticmap" }
+tokio = { workspace = true, features = [
+  "macros",
+  "net",
+  "rt",
+  "rt-multi-thread",
+  "signal",
+  "sync",
+  "time",
+] }
