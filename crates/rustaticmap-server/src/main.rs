@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! HTTP service that renders static map snapshots on demand.
 
 use std::sync::Arc;

@@ -203,3 +203,13 @@ OpenFreeMap requires attribution:
 
 MapLibre does not draw attribution text into rendered images, so add it
 yourself when publishing them.
+
+## License
+
+Copyright © 2026 Igor Bubelov.
+
+Licensed under the [GNU Affero General Public License v3.0 only](LICENSE).
+
+Because this is a network service, the AGPL requires anyone who runs a
+modified version and lets others interact with it over a network to offer the
+corresponding source under the same license.

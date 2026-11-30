@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Render static map images from [OpenFreeMap](https://openfreemap.org/) styles.
 //!
 //! The crate can be used as a library, without the HTTP server:

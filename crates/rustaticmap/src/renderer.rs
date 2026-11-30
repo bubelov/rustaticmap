@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 use std::num::NonZeroU32;
 
 use image::codecs::jpeg::JpegEncoder;

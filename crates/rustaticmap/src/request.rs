@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Render request parameters, mirroring the HTTP query parameters.
 
 use serde::Deserialize;
