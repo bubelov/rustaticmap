@@ -6,7 +6,14 @@ license.workspace = true
 
 [dependencies]
 image.workspace = true
-maplibre_native.workspace = true
 serde.workspace = true
 tokio = { workspace = true, features = ["rt", "sync"] }
 url.workspace = true
+
+# maplibre_native builds its OpenGL backend only for Linux and Windows, so macOS
+# renders through Metal. Every other target keeps OpenGL, as before.
+[target.'cfg(target_os = "macos")'.dependencies]
+maplibre_native = { workspace = true, features = ["metal"] }
+
+[target.'cfg(not(target_os = "macos"))'.dependencies]
+maplibre_native = { workspace = true, features = ["opengl"] }
