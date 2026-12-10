@@ -19,7 +19,7 @@ image = { version = "=0.25.10", default-features = false, features = ["jpeg", "p
 log = { version = "=0.4.35", default-features = false }
 # The graphics backend is picked per target in crates/rustaticmap/Cargo.toml
 maplibre_native = { version = "=0.10.0", default-features = false, features = ["log"] }
-serde = { version = "=1.0.229", default-features = false, features = ["derive"] }
+serde = { version = "=1.0.229", default-features = false, features = ["alloc", "derive"] }
 tokio = { version = "=1.54.1", default-features = false }
 url = { version = "=2.5.8", default-features = false }
 
