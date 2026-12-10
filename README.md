@@ -41,7 +41,8 @@ is the only mature one available.
 - Rust 1.90 or newer.
 - A C++ toolchain and CMake: the `maplibre_native` crate compiles MapLibre
   Native from source (about 9 minutes on 16 cores, ~3 GB of build artifacts).
-- OpenGL/EGL development libraries and the usual native dependencies.
+- On Linux, OpenGL/EGL development libraries and the usual native
+  dependencies. On macOS, MapLibre Native renders through Metal instead.
 
 On Arch Linux:
 
@@ -67,6 +68,13 @@ cargo test
 
 The repository is a Cargo workspace: `crates/rustaticmap` is the library and
 `crates/rustaticmap-server` is the HTTP service.
+
+On Linux (x86_64, arm64) and Apple Silicon macOS, `MLN_PRECOMPILE=1` downloads
+a prebuilt MapLibre Native core instead of compiling it from source:
+
+```sh
+MLN_PRECOMPILE=1 cargo build
+```
 
 ## Run
 
