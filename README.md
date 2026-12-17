@@ -1,7 +1,8 @@
 # rustaticmap
 
 Render static map images (PNG/JPEG) from [OpenFreeMap](https://openfreemap.org/)
-styles, powered by [MapLibre Native](https://maplibre.org/maplibre-native/).
+styles, powered by [mln-rs](https://maplibre.org/mln-rs/), a Rust implementation
+of the MapLibre Style Spec.
 
 ## Features
 
@@ -28,35 +29,35 @@ maps API is explicitly out of scope for it. That's the gap this project fills.
 It takes OpenFreeMap styles and tiles and renders finished images from them.
 The name is short for Rust plus static map.
 
-## Why MapLibre Native
+## Why mln-rs
 
 Rendering a map server-side means running a real vector graphics pipeline, one
 that parses the style, fetches and decodes vector tiles, lays out labels with
 fonts and shaping, rasterizes symbols, and composites the result. There's no way
-around a full engine, and [MapLibre Native](https://maplibre.org/maplibre-native/)
-is the only mature one available.
+around a full engine. [mln-rs](https://maplibre.org/mln-rs/) implements the
+MapLibre engine in Rust, avoiding the C++ and CMake build of MapLibre Native
+and compiling much faster.
 
 ## Requirements
 
-- Rust 1.90 or newer.
-- A C++ toolchain and CMake: the `maplibre_native` crate compiles MapLibre
-  Native from source (about 9 minutes on 16 cores, ~3 GB of build artifacts).
-- On Linux, OpenGL/EGL development libraries and the usual native
-  dependencies. On macOS, MapLibre Native renders through Metal instead.
+- Rust 1.98 or newer.
+- A C compiler/linker: `rustc` links binaries through `cc`, and the TLS
+  dependency `ring` compiles some C/assembly crypto code in its build script.
+  No C++ compiler, CMake, or C++ build of MapLibre Native is needed.
+- On Linux, Mesa/EGL runtime libraries. `mln-rs` loads `libEGL` dynamically, so
+  building does not need OpenGL development headers. On macOS, `mln-rs` renders
+  through Metal instead.
 
 On Arch Linux:
 
 ```sh
-sudo pacman -S --needed base-devel cmake ninja git mesa libglvnd libuv \
-  libpng libjpeg-turbo libwebp icu curl zlib
+sudo pacman -S --needed gcc
 ```
 
 On Debian/Ubuntu:
 
 ```sh
-sudo apt install build-essential cmake ninja-build git libegl1-mesa-dev \
-  libgl1-mesa-dev libuv1-dev libcurl4-openssl-dev libicu-dev libpng-dev \
-  libjpeg-dev libwebp-dev zlib1g-dev
+sudo apt install gcc libc6-dev
 ```
 
 ## Build
@@ -68,13 +69,6 @@ cargo test
 
 The repository is a Cargo workspace: `crates/rustaticmap` is the library and
 `crates/rustaticmap-server` is the HTTP service.
-
-On Linux (x86_64, arm64) and Apple Silicon macOS, `MLN_PRECOMPILE=1` downloads
-a prebuilt MapLibre Native core instead of compiling it from source:
-
-```sh
-MLN_PRECOMPILE=1 cargo build
-```
 
 ## Run
 
@@ -146,8 +140,7 @@ sudo install -Dm755 target/release/rustaticmap /usr/local/bin/rustaticmap
 Install the runtime packages and the systemd unit:
 
 ```sh
-sudo pacman -S --needed caddy mesa libglvnd libuv libpng libjpeg-turbo libwebp \
-  icu curl zlib
+sudo pacman -S --needed caddy mesa libglvnd fontconfig ca-certificates
 
 sudo tee /etc/systemd/system/rustaticmap.service >/dev/null <<'EOF'
 [Unit]

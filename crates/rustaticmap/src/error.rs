@@ -18,10 +18,10 @@ pub enum Error {
     QueueFull,
 
     /// MapLibre failed to load the style.
-    StyleLoad(maplibre_native::StyleLoadError),
+    StyleLoad(mln_rs::mln_style::StyleLoadError),
 
     /// MapLibre failed to render the image.
-    Render(maplibre_native::RenderingError),
+    Render(mln_rs::Error),
 
     /// Image decoding or encoding failed.
     Image(image::ImageError),
@@ -62,14 +62,14 @@ impl From<UnknownStyle> for Error {
     }
 }
 
-impl From<maplibre_native::StyleLoadError> for Error {
-    fn from(error: maplibre_native::StyleLoadError) -> Self {
+impl From<mln_rs::mln_style::StyleLoadError> for Error {
+    fn from(error: mln_rs::mln_style::StyleLoadError) -> Self {
         Self::StyleLoad(error)
     }
 }
 
-impl From<maplibre_native::RenderingError> for Error {
-    fn from(error: maplibre_native::RenderingError) -> Self {
+impl From<mln_rs::Error> for Error {
+    fn from(error: mln_rs::Error) -> Self {
         Self::Render(error)
     }
 }

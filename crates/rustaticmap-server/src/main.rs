@@ -71,9 +71,9 @@ impl Admission {
 }
 
 fn main() -> std::io::Result<()> {
-    // MapLibre asks EGL for the default display, which fails on a headless
-    // host. Mesa selects the surfaceless platform from this variable, so set
-    // it before the renderer initializes EGL. An explicit value still wins.
+    // mln-rs prefers Mesa's surfaceless EGL platform when available, but set
+    // the variable too for headless Mesa builds that select through it.
+    // An explicit value still wins.
     if std::env::var_os("EGL_PLATFORM").is_none() {
         // SAFETY: this runs at the start of main, before any threads are spawned.
         unsafe { std::env::set_var("EGL_PLATFORM", "surfaceless") };

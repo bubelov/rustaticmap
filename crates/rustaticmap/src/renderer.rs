@@ -1,11 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-use std::num::NonZeroU32;
+use std::sync::{Arc, Condvar, Mutex, OnceLock};
 
 use image::codecs::jpeg::JpegEncoder;
 use image::codecs::png::PngEncoder;
 use image::{ExtendedColorType, ImageEncoder, RgbaImage};
-use maplibre_native::{CameraUpdate, ImageRendererBuilder, LatLng};
+use mln_rs::mln_engine::MapMode;
+use mln_rs::mln_engine::camera::CameraOptions;
+use mln_rs::mln_engine::map::MapEvent;
+use mln_rs::mln_style::bitmap::PremultipliedImage;
+use mln_rs::mln_style::geo::LatLng;
+use mln_rs::mln_style::size::Size;
+use mln_rs::{Context, ContextOptions, Map, MapOptions, MapTarget};
 
 use crate::error::{Error, Result};
 use crate::style::OpenFreeMapStyle;
@@ -101,33 +107,105 @@ pub enum OutputFormat {
 
 /// Renders one static map snapshot.
 ///
-/// The MapLibre renderer is created and dropped on the calling thread. The
-/// returned image is plain Rust data and can be sent anywhere.
+/// The map is created and dropped on the calling thread, sharing a process-wide
+/// `Context`. The returned image is plain Rust data and can be sent anywhere.
 pub fn render_blocking(options: &RenderOptions) -> Result<RgbaImage> {
     options.validate()?;
 
-    let width = NonZeroU32::new(options.width)
-        .ok_or_else(|| Error::InvalidOptions("width must be greater than zero".into()))?;
-    let height = NonZeroU32::new(options.height)
-        .ok_or_else(|| Error::InvalidOptions("height must be greater than zero".into()))?;
+    let size = Size::new(options.width, options.height);
+    let mut map = context()?.create_map(MapOptions {
+        map_mode: MapMode::Static,
+        size,
+        pixel_ratio: 1.0,
+        ..MapOptions::default()
+    })?;
+    map.set_target(MapTarget::Offscreen { size, device: None })?;
 
-    let mut renderer = ImageRendererBuilder::new()
-        .with_size(width, height)
-        .build_static_renderer();
+    load_style(&mut map, options.style.url().as_str())?;
 
-    renderer.load_style_from_url(&options.style.url()).wait()?;
+    let camera = CameraOptions {
+        center: Some(LatLng::new(options.lat, options.lon)?),
+        zoom: Some(options.zoom),
+        bearing: Some(options.bearing),
+        pitch: Some(options.pitch),
+        ..CameraOptions::default()
+    };
+    map.jump_to(&camera);
 
-    let camera = CameraUpdate::new()
-        .center(LatLng {
-            lat: options.lat,
-            lng: options.lon,
-        })
-        .zoom(options.zoom)
-        .bearing(options.bearing)
-        .pitch(options.pitch);
+    let image = map.render_still()?;
+    to_rgba(image)
+}
 
-    let image = renderer.render_static(&camera)?;
-    Ok(image.as_image().clone())
+/// Shared renderer context, reused across renders for its worker pool and
+/// glyph cache.
+fn context() -> Result<&'static Context> {
+    static CONTEXT: OnceLock<std::result::Result<Context, mln_rs::Error>> = OnceLock::new();
+    match CONTEXT.get_or_init(|| mln_rs::context(&ContextOptions::default())) {
+        Ok(context) => Ok(context),
+        Err(error) => Err(Error::Render(error.clone())),
+    }
+}
+
+/// Starts loading `url` and waits until the style has loaded or failed.
+fn load_style(map: &mut Map, url: &str) -> Result<()> {
+    let signal = Arc::new((Mutex::new(false), Condvar::new()));
+    let wake_signal = Arc::clone(&signal);
+    let waker: Arc<dyn Fn() + Send + Sync> = Arc::new(move || {
+        *wake_signal
+            .0
+            .lock()
+            .unwrap_or_else(|error| error.into_inner()) = true;
+        wake_signal.1.notify_one();
+    });
+    map.set_waker(Some(waker));
+    map.set_style_url(url);
+
+    let (lock, condvar) = &*signal;
+    loop {
+        for event in map.drain_events() {
+            match event {
+                MapEvent::StyleLoaded => {
+                    map.set_waker(None);
+                    return Ok(());
+                }
+                MapEvent::LoadingFailed(error) => {
+                    map.set_waker(None);
+                    return Err(Error::StyleLoad(error));
+                }
+                _ => {}
+            }
+        }
+        let mut woken = lock.lock().unwrap_or_else(|error| error.into_inner());
+        if !*woken && !map.has_reports() {
+            woken = condvar
+                .wait(woken)
+                .unwrap_or_else(|error| error.into_inner());
+        }
+        *woken = false;
+    }
+}
+
+/// Converts premultiplied RGBA pixels into straight-alpha RGBA.
+fn to_rgba(image: PremultipliedImage) -> Result<RgbaImage> {
+    let width = image.size.width;
+    let height = image.size.height;
+    let mut data = image.data;
+    for pixel in data.as_chunks_mut::<4>().0 {
+        let alpha = pixel[3];
+        if alpha == 0 {
+            pixel[..3].fill(0);
+        } else if alpha != 255 {
+            for channel in &mut pixel[..3] {
+                let value = (u16::from(*channel) * 255 + u16::from(alpha) / 2) / u16::from(alpha);
+                *channel = value.min(255) as u8;
+            }
+        }
+    }
+    RgbaImage::from_raw(width, height, data).ok_or_else(|| {
+        Error::Internal(format!(
+            "rendered image has unexpected dimensions {width}x{height}"
+        ))
+    })
 }
 
 /// Encodes a rendered image as PNG or JPEG.
@@ -241,6 +319,17 @@ mod test {
         let mut bad = options();
         bad.bearing = f64::INFINITY;
         assert!(bad.validate().is_err());
+    }
+
+    #[test]
+    fn converts_premultiplied_pixels_to_straight_alpha() {
+        let premultiplied =
+            PremultipliedImage::from_vec(Size::new(2, 1), vec![64, 0, 0, 128, 10, 20, 30, 0]);
+        let image = to_rgba(premultiplied).unwrap();
+        assert_eq!(image.width(), 2);
+        assert_eq!(image.height(), 1);
+        assert_eq!(image.as_raw()[..4], [128, 0, 0, 128]);
+        assert_eq!(image.as_raw()[4..], [0, 0, 0, 0]);
     }
 
     #[test]

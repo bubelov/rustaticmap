@@ -25,9 +25,10 @@
 //! Rendering is CPU/GPU heavy and runs on a blocking thread, so the async API
 //! must be called from inside a Tokio runtime.
 //!
-//! On headless hosts, set `EGL_PLATFORM=surfaceless` before the first render
-//! (and optionally `XDG_CACHE_HOME` for Mesa's shader cache), as the HTTP
-//! server does in its `main`.
+//! On headless hosts, mln-rs picks Mesa's surfaceless EGL platform when
+//! available; setting `EGL_PLATFORM=surfaceless` before the first render (and
+//! optionally `XDG_CACHE_HOME` for Mesa's shader cache) helps on older Mesa
+//! builds, as the HTTP server does in its `main`.
 
 mod error;
 mod renderer;
